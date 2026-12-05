@@ -1,0 +1,72 @@
+# DynSLAM (ICRA 2018, "Robust Dense Mapping for Large-Scale Dynamic Environments")
+# Replication image: builds DynSLAM + InfiniTAM (CUDA) + Pangolin and runs the GUI
+# headless under Xvfb on the author's pre-processed mini KITTI Odometry seq. 06
+# (stereo images + precomputed DispNet depth + precomputed MNC instance masks +
+# Velodyne for the built-in LIDAR evaluation).
+#
+# The upstream ./Dockerfile is kept untouched; its base image
+# nvidia/cudagl:8.0-devel-ubuntu16.04 no longer exists on Docker Hub and CUDA 8
+# cannot target the RTX 3090 (sm_86), so this image uses CUDA 11.8 / Ubuntu 18.04
+# (the Ubuntu version the README targets).
+#
+# Build (from the repo root):
+#   docker build --progress=plain -f docker/Dockerfile.demo -t osrr/andreibarsan__dynslam:demo .
+# Run (GPU required; the 467 MB demo archive is downloaded to /data unless a
+# host dir that already contains mini-seq-06/ is mounted there):
+#   docker run --rm --gpus all --name osrr_dynslam \
+#       -v /path/to/data:/data osrr/andreibarsan__dynslam:demo
+# Options (env): FRAMES=<n> (default 60, the sequence has 100 frames),
+#   EXTRA_FLAGS="..." (more DynSLAM gflags), OUT=/data/out (CSV + screenshots).
+# Note: compiled with -march=native (upstream CMake flags) -> run on the build host.
+
+FROM nvidia/cuda:11.8.0-devel-ubuntu18.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential git wget curl ca-certificates p7zip-full \
+        libopencv-dev libxmu-dev libxi-dev freeglut3 freeglut3-dev libglew-dev glew-utils \
+        libgl1-mesa-dev libegl1-mesa-dev mesa-utils xvfb xauth \
+        binutils-dev libgflags-dev libpng++-dev libpthread-stubs0-dev libjpeg-dev libpng-dev \
+        python3 python3-pip \
+    && rm -rf /var/lib/apt/lists/*
+
+# CMake >= 3.10 is enough; Ubuntu 18.04 ships 3.10.2 but FindCUDA for 11.8 is happier with newer.
+RUN pip3 install --no-cache-dir "cmake==3.22.6"
+
+ENV DYNSLAM_ROOT=/opt/DynSLAM
+WORKDIR $DYNSLAM_ROOT
+COPY CMakeLists.txt $DYNSLAM_ROOT/
+COPY cmake $DYNSLAM_ROOT/cmake
+COPY src $DYNSLAM_ROOT/src
+
+# Git submodules, pinned to the gitlinks of upstream HEAD 9e38ea9
+# (eigen: the GitHub mirror, since the commit hash is not on gitlab.com/libeigen).
+RUN set -e; clone() { rm -rf "$1"; git clone -q "$2" "$1"; git -C "$1" checkout -q "$3"; }; \
+    clone src/InfiniTAM https://github.com/AndreiBarsan/InfiniTAM 15038ac1b2ef9ca1b00abfc7e03baae8c13e94d5; \
+    git -C src/InfiniTAM submodule update --init --recursive; \
+    clone src/Pangolin  https://github.com/stevenlovegrove/Pangolin 1ec05a7982ee3ac96d85d1e41d880976647d9ea9; \
+    clone src/gflags    https://github.com/gflags/gflags 4a694e87361d08eff5c4c9e9f551b1a0d41f7c40; \
+    clone src/pfmLib    https://github.com/AndreiBarsan/pfmLib 5b075e84af4eecc4b9196b4251e3d167546ea565; \
+    clone src/libviso2  https://github.com/AndreiBarsan/libviso2-mirror d43e4f7bc4189a3f41cc0037b0092c0fb2e6cb49; \
+    clone src/eigen     https://github.com/eigenteam/eigen-git-mirror e9e95489a0b241412e31f0525e85b2fab386c786
+
+# In-tree Eigen (3.3.90, Jan 2018) installed system-wide, as the author's notes recommend.
+RUN mkdir -p build/eigen && cd build/eigen && cmake $DYNSLAM_ROOT/src/eigen && make install
+
+# Pangolin (registered in the CMake user package registry, as in the README).
+RUN mkdir -p build/Pangolin && cd build/Pangolin && \
+    cmake $DYNSLAM_ROOT/src/Pangolin -DCMAKE_BUILD_TYPE=Release -DBUILD_EXAMPLES=OFF -DBUILD_TESTS=OFF \
+          -DBUILD_PANGOLIN_PYTHON=OFF -DBUILD_PANGOLIN_FFMPEG=OFF -DBUILD_PANGOLIN_LIBREALSENSE=OFF \
+          -DBUILD_PANGOLIN_OPENNI=OFF -DBUILD_PANGOLIN_OPENNI2=OFF -DBUILD_PANGOLIN_LIBUVC=OFF \
+          -DBUILD_PANGOLIN_LIBDC1394=OFF -DBUILD_PANGOLIN_LIBOPENEXR=OFF -DBUILD_PANGOLIN_ZSTD=OFF && \
+    make -j$(nproc)
+
+# DynSLAM itself; compute capability given explicitly (no GPU during docker build).
+ARG CUDA_CC=86
+RUN mkdir -p build/DynSLAM && cd build/DynSLAM && \
+    cmake $DYNSLAM_ROOT -DCMAKE_BUILD_TYPE=Release -DCUDA_COMPUTE_CAPABILITY=${CUDA_CC} && \
+    make -j$(nproc) DynSLAMGUI
+
+COPY docker $DYNSLAM_ROOT/docker
+RUN chmod +x docker/*.sh
+ENTRYPOINT ["/opt/DynSLAM/docker/run_demo.sh"]
