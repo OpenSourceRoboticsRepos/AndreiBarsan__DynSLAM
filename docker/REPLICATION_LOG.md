@@ -79,7 +79,8 @@ Full sequence, voxel decay enabled (`FRAMES=100 EXTRA_FLAGS=--min_decay_age=30`,
 ## How to reproduce
 
 ```bash
-cd /data/ecervera/OSRR/ICRA/2018/repos/AndreiBarsan__DynSLAM
+git clone --recurse-submodules -b osrr-replication https://github.com/OpenSourceRoboticsRepos/AndreiBarsan__DynSLAM.git
+cd AndreiBarsan__DynSLAM
 docker build --progress=plain -f docker/Dockerfile.demo -t osrr/andreibarsan__dynslam:demo .
 mkdir -p /path/to/data   # demo archive (467 MB) is downloaded here on first run if mini-seq-06/ is absent
 docker run --rm --gpus all --name osrr_dynslam -v /path/to/data:/data osrr/andreibarsan__dynslam:demo
