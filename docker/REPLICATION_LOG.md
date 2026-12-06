@@ -10,17 +10,17 @@ ros: none
 upstream_docker: Dockerfile broken (base image nvidia/cudagl:8.0-devel-ubuntu16.04 removed from Docker Hub; CUDA 8 cannot target sm_86; author marks it "does NOT work yet")
 replication_files: CLAUDE.md, docker/Dockerfile.demo, docker/run_demo.sh, docker/fetch_demo_data.sh, docker/summarize.py
 base_image: nvidia/cuda:11.8.0-devel-ubuntu18.04
-gpu_required: yes
+gpu_required: "yes"
 data: downloaded (author's mini KITTI Odometry seq. 06 for DynSLAM, Google Drive, 467 MB 7z / 1.3 GB extracted, 100 frames with precomputed DispNet depth + MNC instance masks + Velodyne)
 demo: DynSLAMGUI (Pangolin GUI under Xvfb, autoplay) runs CUDA dense stereo SLAM with separate dynamic-object reconstruction on 60 frames, then its built-in LIDAR depth evaluation is summarised
 run_command: docker build --progress=plain -f docker/Dockerfile.demo -t osrr/andreibarsan__dynslam:demo . && docker run --rm --gpus all --name osrr_dynslam -v <datadir>:/data osrr/andreibarsan__dynslam:demo
 result: success
-result_detail: KITTI odo 06 mini: 60/60 frames at ~270 ms/frame on RTX 3090; 1 dynamic + 2 static cars tracked and reconstructed separately; static map accuracy (KITTI 3px) fused 89.9% vs input DispNet 90.5%, dynamic 63.5% vs 85.8%; 100 frames with decay: 154 MiB freed; process aborts at teardown (exit 134) after finishing. RESULT: PASS
+result_detail: "KITTI odo 06 mini: 60/60 frames at ~270 ms/frame on RTX 3090; 1 dynamic + 2 static cars tracked and reconstructed separately; static map accuracy (KITTI 3px) fused 89.9% vs input DispNet 90.5%, dynamic 63.5% vs 85.8%; 100 frames with decay: 154 MiB freed; process aborts at teardown (exit 134) after finishing. RESULT: PASS"
 fixes: dead CUDA 8 cudagl base -> CUDA 11.8 Ubuntu 18.04 with explicit CUDA_COMPUTE_CAPABILITY=86 (no GPU at build time); submodules cloned at pinned gitlinks inside the image (eigen commit only on GitHub eigenteam/eigen-git-mirror, not gitlab); in-tree Eigen 3.3.90 installed system-wide; Pangolin built with optional drivers off; cmake 3.22 from pip; Google Drive large-file confirm (uuid) for the demo data; headless via xvfb-run; summary tolerates upstream teardown heap-corruption abort
 image_size: 7.6 GB
 build_minutes: 13 (of which ~8 base image pull; compile ~2.5)
 work_minutes: 55
-date: 2026-12-04
+date: "2026-12-04"
 ---
 
 ## Summary
