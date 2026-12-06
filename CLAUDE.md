@@ -48,3 +48,10 @@ docker run --rm --gpus all --name osrr_dynslam -v /path/to/data:/data osrr/andre
 - `DynSLAMGUI` aborts with `corrupted size vs. prev_size` (exit 134) **after** "Closing as instructed. Bye!", while objects are being destroyed. All CSVs are already written by then. `summarize.py` reports this as a warning, not a failure.
 - With the default `--semantic_evaluation=true`, only the `static`/`dynamic` depth CSVs are filled. The `unified` CSV and the `3d-tracking` CSV (needs KITTI tracklets) stay empty. The `dynamic-mode-NO` in the CSV names is a naming quirk: the log says "DYNAMIC MODE IS ON".
 - A GPU is required: there is no CPU path (`find_package(CUDA REQUIRED)`; the GUI calls `cudaMemGetInfo`).
+
+<!-- osrr-prebuilt-image -->
+- Prebuilt image (instead of building): the fork's GitHub Actions workflow (`.github/workflows/osrr-docker.yml`)
+  builds this Dockerfile on every push to `osrr-replication` and publishes it as a public package (linux/amd64):
+  `docker pull ghcr.io/opensourceroboticsrepos/andreibarsan__dynslam:demo`
+  `docker tag ghcr.io/opensourceroboticsrepos/andreibarsan__dynslam:demo osrr/andreibarsan__dynslam:demo`
+  then use the same `docker run` command as above. The demo itself still runs locally (data/GPU as noted above).
